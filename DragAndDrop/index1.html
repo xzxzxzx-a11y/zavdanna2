@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Перетягування об’єктів — версія 1</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 2rem); font: 16px/1.5 system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+    main { max-width: 760px; margin: auto; }
+    h1 { font-size: clamp(1.25rem, 7vw, 2rem); }
+    .stage { position: relative; height: min(65vh, 420px); min-height: 300px; overflow: hidden; border: 2px solid #bdc9dc; border-radius: 12px; background: white; }
+    .item { position: absolute; display: grid; place-items: center; width: 88px; height: 72px; border: 2px solid #26334b; border-radius: 12px; color: #172033; font-weight: 700; cursor: grab; user-select: none; touch-action: none; }
+    .item:active { cursor: grabbing; }
+    .one { left: 10%; top: 18%; background: #ffce73; }
+    .two { left: 43%; top: 44%; background: #9ee2d0; }
+    .three { left: 70%; top: 20%; background: #c9b8ff; }
+    @media (max-width: 520px) {
+      .item { width: 64px; height: 60px; font-size: .7rem; }
+      .one { left: 4%; }
+      .two { left: 37%; }
+      .three { left: 60%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Перетягування об’єктів</h1>
+    <p>Перетягуйте три об’єкти мишкою у межах поля.</p>
+    <div class="stage" aria-label="Поле для перетягування">
+      <div class="item one">Об’єкт 1</div>
+      <div class="item two">Об’єкт 2</div>
+      <div class="item three">Об’єкт 3</div>
+    </div>
+  </main>
+  <script>
+    const stage = document.querySelector(".stage");
+    let activeItem = null;
+    let activePointerId = null;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    stage.addEventListener("pointerdown", (event) => {
+      const item = event.target.closest(".item");
+      if (!item) return;
+      activeItem = item;
+      activePointerId = event.pointerId;
+      const rect = item.getBoundingClientRect();
+      offsetX = event.clientX - rect.left;
+      offsetY = event.clientY - rect.top;
+      item.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (!activeItem || activePointerId !== event.pointerId) return;
+      const bounds = stage.getBoundingClientRect();
+      const maxX = stage.clientWidth - activeItem.offsetWidth;
+      const maxY = stage.clientHeight - activeItem.offsetHeight;
+      const x = Math.max(0, Math.min(maxX, event.clientX - bounds.left - stage.clientLeft - offsetX));
+      const y = Math.max(0, Math.min(maxY, event.clientY - bounds.top - stage.clientTop - offsetY));
+      activeItem.style.left = `${x}px`;
+      activeItem.style.top = `${y}px`;
+    });
+    function stopDragging(event) {
+      if (activePointerId === event.pointerId) {
+        activeItem = null;
+        activePointerId = null;
+      }
+    }
+    stage.addEventListener("pointerup", stopDragging);
+    stage.addEventListener("pointercancel", stopDragging);
+  </script>
+</body>
+</html>
