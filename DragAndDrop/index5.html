@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Підказки та статус — версія 5</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 2rem); font: 16px/1.5 system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+    main { max-width: 760px; margin: auto; }
+    h1 { font-size: clamp(1.25rem, 7vw, 2rem); }
+    .toolbar { margin: 1rem 0; }
+    button { padding: .55rem .9rem; border: 1px solid #52627a; border-radius: 6px; background: white; color: #172033; font: inherit; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #2556a8; outline-offset: 2px; }
+    .stage { position: relative; height: min(65vh, 420px); min-height: 300px; overflow: hidden; border: 2px solid #bdc9dc; border-radius: 12px; background: white; }
+    .item { position: absolute; display: grid; place-items: center; width: 96px; height: 80px; color: #172033; font-weight: 700; cursor: grab; user-select: none; touch-action: none; }
+    .item:active { cursor: grabbing; }
+    .item:focus-visible { outline: 3px solid #172033; outline-offset: 3px; }
+    .circle { left: 10%; top: 18%; width: 84px; height: 84px; border: 2px solid #26334b; border-radius: 50%; background: rgba(255, 99, 71, 0.55); }
+    .triangle { left: 43%; top: 42%; isolation: isolate; }
+    .triangle::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(50, 160, 100, 0.55); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .rectangle { left: 70%; top: 20%; border: 2px solid #26334b; border-radius: 8px; background: rgba(70, 120, 240, 0.55); }
+    .help, .status { padding: .75rem 1rem; border-radius: 8px; background: white; }
+    .status { min-height: 3.2em; }
+    .positions { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding-left: 1.25rem; }
+    .positions output { font-variant-numeric: tabular-nums; }
+    @media (max-width: 520px) {
+      .item { width: 64px; height: 60px; font-size: .7rem; overflow-wrap: anywhere; text-align: center; }
+      .circle { left: 4%; width: 58px; height: 58px; }
+      .triangle { left: 37%; }
+      .rectangle { left: 60%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Перетягування з підказками та статусом</h1>
+    <p class="help">Перетягніть форму мишкою або дотиком. Для клавіатури натисніть Tab, щоб вибрати її, потім використовуйте стрілки. Shift + стрілка рухає на 20 пікселів.</p>
+    <div class="toolbar"><button type="button" id="reset">Скинути позиції</button></div>
+    <div class="stage" aria-label="Поле для перетягування">
+      <div class="item circle" tabindex="0" role="button" aria-label="Круг, переміщуйте стрілками" data-start-x="10%" data-start-y="18%" data-name="Круг" data-output="circle-position">Круг</div>
+      <div class="item triangle" tabindex="0" role="button" aria-label="Трикутник, переміщуйте стрілками" data-start-x="43%" data-start-y="42%" data-name="Трикутник" data-output="triangle-position">Трикутник</div>
+      <div class="item rectangle" tabindex="0" role="button" aria-label="Прямокутник, переміщуйте стрілками" data-start-x="70%" data-start-y="20%" data-name="Прямокутник" data-output="rectangle-position">Прямокутник</div>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite">Переміщуйте об’єкти та стежте за їхніми координатами нижче.</p>
+    <h2>Поточні позиції у полі</h2>
+    <ul class="positions">
+      <li>Круг: <output id="circle-position">—</output></li>
+      <li>Трикутник: <output id="triangle-position">—</output></li>
+      <li>Прямокутник: <output id="rectangle-position">—</output></li>
+    </ul>
+  </main>
+  <script>
+    const stage = document.querySelector(".stage");
+    const items = [...stage.querySelectorAll(".item")];
+    const status = document.querySelector("#status");
+    let activeItem = null;
+    let activePointerId = null;
+    let offsetX = 0;
+    let offsetY = 0;
+    function updatePosition(item) {
+      document.querySelector(`#${item.dataset.output}`).textContent =
+        `${Math.round(item.offsetLeft)}, ${Math.round(item.offsetTop)} px`;
+    }
+    function moveItem(item, x, y, source) {
+      item.style.left = `${Math.max(0, Math.min(stage.clientWidth - item.offsetWidth, x))}px`;
+      item.style.top = `${Math.max(0, Math.min(stage.clientHeight - item.offsetHeight, y))}px`;
+      updatePosition(item);
+      status.textContent = `${item.dataset.name} переміщено ${source}.`;
+    }
+    items.forEach((item) => {
+      item.dataset.startX = `${item.offsetLeft}px`;
+      item.dataset.startY = `${item.offsetTop}px`;
+    });
+    items.forEach(updatePosition);
+    stage.addEventListener("pointerdown", (event) => {
+      const item = event.target.closest(".item");
+      if (!item) return;
+      activeItem = item;
+      activePointerId = event.pointerId;
+      const rect = item.getBoundingClientRect();
+      offsetX = event.clientX - rect.left;
+      offsetY = event.clientY - rect.top;
+      item.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (!activeItem || activePointerId !== event.pointerId) return;
+      const bounds = stage.getBoundingClientRect();
+      moveItem(activeItem, event.clientX - bounds.left - stage.clientLeft - offsetX,
+        event.clientY - bounds.top - stage.clientTop - offsetY, "вказівником");
+    });
+    function stopDragging(event) {
+      if (activePointerId === event.pointerId) {
+        activeItem = null;
+        activePointerId = null;
+      }
+    }
+    stage.addEventListener("pointerup", stopDragging);
+    stage.addEventListener("pointercancel", stopDragging);
+    items.forEach((item) => item.addEventListener("keydown", (event) => {
+      const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const direction = directions[event.key];
+      if (!direction) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 20 : 5;
+      moveItem(item, item.offsetLeft + direction[0] * step, item.offsetTop + direction[1] * step, "клавіатурою");
+    }));
+    document.querySelector("#reset").addEventListener("click", () => {
+      items.forEach((item) => {
+        item.style.left = item.dataset.startX;
+        item.style.top = item.dataset.startY;
+        updatePosition(item);
+      });
+      status.textContent = "Позиції всіх об’єктів повернуто до початкових.";
+    });
+  </script>
+</body>
+</html>
